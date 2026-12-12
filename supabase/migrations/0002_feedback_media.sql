@@ -1,4 +1,4 @@
--- Self-drive 0002: screen-recorded feedback. The app uploads a video to a private bucket under
+-- Selfdrive 0002: screen-recorded feedback. The app uploads a video to a private bucket under
 -- the sender's folder and links it from the feedback row. The runner reads it through the
 -- feedback-media function, which checks the runner token and hands back a short-lived signed
 -- link. Additive only.

@@ -1,4 +1,4 @@
--- Self-drive 0001: in-app feedback, the tasks the runner makes from it, app owners and the
+-- Selfdrive 0001: in-app feedback, the tasks the runner makes from it, app owners and the
 -- runner token. An answer to a question is a new row linked by reply_to; runner_queue returns
 -- that question with it; the runner functions reject an unknown status with a clear message.
 -- Copied into an app's supabase/migrations by selfdrive/install.sh. Never edit after it ships:

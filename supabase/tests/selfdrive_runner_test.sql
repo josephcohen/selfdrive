@@ -1,4 +1,4 @@
--- Self-drive: the feedback queue and the runner token (selfdrive/PLAYBOOK.md).
+-- Selfdrive: the feedback queue and the runner token (selfdrive/PLAYBOOK.md).
 -- selfdrive/install.sh keeps this file the same as the shared copy, so don't edit it in an app.
 -- In a test file of your own, check that the publishable key alone cannot read your app's tables.
 begin;

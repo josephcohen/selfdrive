@@ -20,9 +20,9 @@ main() {
   git diff --quiet && git diff --cached --quiet || { echo "update: commit or stash your changes first" >&2; exit 2; }
   local before
   before=$(cat selfdrive/VERSION 2>/dev/null || echo "?")
-  git subtree pull --prefix selfdrive "$url" "$ref" --squash -m "Update self-drive from $ref"
+  git subtree pull --prefix selfdrive "$url" "$ref" --squash -m "Update selfdrive from $ref"
   bash selfdrive/install.sh
-  echo "self-drive: $before -> $(cat selfdrive/VERSION). Review, run your tests, then commit what install added."
+  echo "selfdrive: $before -> $(cat selfdrive/VERSION). Review, run your tests, then commit what install added."
 }
 main "$@"
 exit

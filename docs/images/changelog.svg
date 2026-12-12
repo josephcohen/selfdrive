@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" font-family="Overpass, 'Helvetica Neue', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">The Changelog screen (illustration)</title>
+<desc id="d">An illustration of the in-app Changelog with three sections. Needs your answer shows a question from the agent with a reply box. Upcoming shows an item in progress with the agent's tasks. Done shows shipped builds with their changes and the feedback that asked for them.</desc>
+<rect width="1200" height="720" rx="24" fill="#26282C"/>
+<rect x="60" y="40" width="420" height="640" rx="36" fill="#0E0F11"/>
+<rect x="72" y="52" width="396" height="616" rx="26" fill="#FFFFFF"/>
+<text x="96" y="98" font-size="24" font-weight="800" fill="#1B1D20">Changelog</text>
+<text x="96" y="140" font-size="13" font-weight="600" fill="#5D626B">Needs your answer</text>
+<rect x="96" y="152" width="348" height="112" rx="10" fill="#ECEDEF"/><rect x="96" y="152" width="5" height="112" fill="#FFCB05"/>
+<text x="114" y="178" font-size="13" fill="#5D626B">You asked: Show pace on runs</text>
+<text x="114" y="202" font-size="15" font-weight="600" fill="#1B1D20">Per mile or per kilometre?</text>
+<rect x="114" y="218" width="226" height="32" rx="6" fill="#FFFFFF" stroke="#D5D8DC"/><text x="126" y="239" font-size="13" fill="#8C9199">Your answer</text>
+<rect x="348" y="218" width="82" height="32" rx="6" fill="#FFCB05"/><text x="389" y="239" text-anchor="middle" font-size="13" font-weight="600" fill="#1B1D20">Send</text>
+<text x="96" y="302" font-size="13" font-weight="600" fill="#5D626B">Upcoming</text>
+<line x1="96" y1="314" x2="444" y2="314" stroke="#D5D8DC"/>
+<text x="96" y="342" font-size="15" font-weight="600" fill="#1B1D20">Bigger buttons on the timer</text>
+<rect x="356" y="326" width="88" height="22" rx="11" fill="#FFCB05"/><text x="400" y="342" text-anchor="middle" font-size="12" fill="#1B1D20">In progress</text>
+<circle cx="102" cy="363" r="5.5" fill="#1E8E4E"/><text x="116" y="368" font-size="13" fill="#1B1D20">Enlarge start and stop</text>
+<circle cx="102" cy="385" r="4.75" fill="none" stroke="#1B1D20" stroke-width="1.5"/><path d="M102,380.25 a4.75,4.75 0 0 0 0,9.5 z" fill="#1B1D20"/><text x="116" y="390" font-size="13" fill="#1B1D20">Check the layout on small phones</text>
+<line x1="96" y1="408" x2="444" y2="408" stroke="#D5D8DC"/>
+<text x="96" y="436" font-size="15" font-weight="600" fill="#1B1D20">Dark mode for the map</text>
+<rect x="372" y="420" width="72" height="22" rx="11" fill="none" stroke="#D5D8DC"/><text x="408" y="436" text-anchor="middle" font-size="12" fill="#1B1D20">Planned</text>
+<text x="96" y="482" font-size="13" font-weight="600" fill="#5D626B">Done</text>
+<line x1="96" y1="494" x2="444" y2="494" stroke="#D5D8DC"/>
+<text x="96" y="522" font-size="15" font-weight="800" fill="#1B1D20">Build 42<tspan font-size="13" font-weight="400" fill="#5D626B" dx="8">12 December</tspan></text>
+<text x="96" y="546" font-size="13" fill="#1B1D20">• Weekly totals on the home screen.</text>
+<text x="96" y="568" font-size="13" fill="#1B1D20">• Runs sync faster after a workout.</text>
+<text x="96" y="590" font-size="12" fill="#5D626B">Asked for: Show my week at a glance</text>
+<line x1="96" y1="606" x2="444" y2="606" stroke="#D5D8DC"/>
+<text x="96" y="634" font-size="15" font-weight="800" fill="#1B1D20">Build 41<tspan font-size="13" font-weight="400" fill="#5D626B" dx="8">11 December</tspan></text>
+<path d="M480,208 H540" stroke="#FFCB05" stroke-width="3" stroke-dasharray="8 7"/><path d="M480,362 H540" stroke="#FFCB05" stroke-width="3" stroke-dasharray="8 7"/><path d="M480,546 H540" stroke="#FFCB05" stroke-width="3" stroke-dasharray="8 7"/>
+<circle cx="560" cy="208" r="15" fill="#FFCB05"/><text x="560" y="214" text-anchor="middle" font-size="16" font-weight="800" fill="#26282C">1</text>
+<text x="592" y="206" font-size="21" font-weight="800" fill="#FFFFFF">Questions come to you</text><text x="592" y="232" font-size="15" fill="#ECEDEF">When a request is unclear or risky, the agent asks</text><text x="592" y="254" font-size="15" fill="#ECEDEF">here and moves on. Your answer goes back to it.</text>
+<circle cx="560" cy="362" r="15" fill="#FFCB05"/><text x="560" y="368" text-anchor="middle" font-size="16" font-weight="800" fill="#26282C">2</text>
+<text x="592" y="360" font-size="21" font-weight="800" fill="#FFFFFF">You watch the work</text><text x="592" y="386" font-size="15" fill="#ECEDEF">The agent writes its tasks in plain words and</text><text x="592" y="408" font-size="15" fill="#ECEDEF">ticks them off. No status messages anywhere else.</text>
+<circle cx="560" cy="546" r="15" fill="#FFCB05"/><text x="560" y="552" text-anchor="middle" font-size="16" font-weight="800" fill="#26282C">3</text>
+<text x="592" y="544" font-size="21" font-weight="800" fill="#FFFFFF">Finished work is filed by build</text><text x="592" y="570" font-size="15" fill="#ECEDEF">An item is Done only after its build shipped.</text><text x="592" y="592" font-size="15" fill="#ECEDEF">The same file feeds your release notes.</text>
+<text x="592" y="668" font-size="13" fill="#A4A9B2">Illustration. Your app draws this screen in its own style.</text>
+</svg>

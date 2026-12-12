@@ -1,6 +1,6 @@
 # Reference app sources
 
-The app-side half of self-drive as the first app built it, in SwiftUI on supabase-swift. These
+The app-side half of selfdrive as the first app built it, in SwiftUI on supabase-swift. These
 files are not compiled or tested in this repository, and `install.sh` does not copy them.
 Copy what you need into your app and adapt it. App names are written as `MyApp`.
 

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 0 1260 600" font-family="Overpass, 'Helvetica Neue', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">The selfdrive loop</title>
+<desc id="d">A road loop with six stops: the owner sends feedback in the app; the queue lets through only what an owner sent or approved; the agent makes the change with tests and a changelog line; CI tests, builds and releases; main and the shipped tag move; the Changelog in the app shows it done under its build.</desc>
+<rect x="-30" width="1260" height="600" rx="24" fill="#26282C"/>
+<path d="M300,120 H900 A180,180 0 0 1 900,480 H300 A180,180 0 0 1 300,120 Z" fill="none" stroke="#3A3D43" stroke-width="64"/>
+<path d="M300,120 H900 A180,180 0 0 1 900,480 H300 A180,180 0 0 1 300,120 Z" fill="none" stroke="#FFCB05" stroke-width="4" stroke-dasharray="22 20"/>
+<path d="M-9,-11 L5,0 L-9,11" transform="translate(600,120) rotate(0)" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/><path d="M-9,-11 L5,0 L-9,11" transform="translate(1066,232) rotate(62)" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/><path d="M-9,-11 L5,0 L-9,11" transform="translate(1066,368) rotate(118)" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/><path d="M-9,-11 L5,0 L-9,11" transform="translate(600,480) rotate(180)" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/><path d="M-9,-11 L5,0 L-9,11" transform="translate(134,368) rotate(242)" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/><path d="M-9,-11 L5,0 L-9,11" transform="translate(134,232) rotate(298)" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+<text x="600" y="282" text-anchor="middle" font-size="64" font-weight="800" fill="#FFFFFF" letter-spacing="-1.5">selfdrive</text>
+<text x="600" y="322" text-anchor="middle" font-size="21" fill="#ECEDEF">The owner asks in the app.</text>
+<text x="600" y="350" text-anchor="middle" font-size="21" fill="#ECEDEF">The next build has it.</text>
+<g transform="translate(2.0,263.0)">
+  <rect width="236" height="74" rx="10" fill="#FFFFFF"/>
+  <circle cx="30" cy="37.0" r="15" fill="#1747C9"/><text x="30" y="43.0" text-anchor="middle" font-size="17" font-weight="800" fill="#FFFFFF">1</text>
+  <text x="56" y="32.0" font-size="19" font-weight="800" fill="#26282C">Feedback</text>
+  <text x="56" y="54.0" font-size="14" fill="#4A4E55">typed, spoken or recorded</text>
+</g>
+<g transform="translate(285.0,83.0)">
+  <rect width="230" height="74" rx="10" fill="#FFFFFF"/>
+  <circle cx="30" cy="37.0" r="15" fill="#1747C9"/><text x="30" y="43.0" text-anchor="middle" font-size="17" font-weight="800" fill="#FFFFFF">2</text>
+  <text x="56" y="32.0" font-size="19" font-weight="800" fill="#26282C">Queue</text>
+  <text x="56" y="54.0" font-size="14" fill="#4A4E55">owner's items only</text>
+</g>
+<g transform="translate(682.0,83.0)">
+  <rect width="236" height="74" rx="10" fill="#FFFFFF"/>
+  <circle cx="30" cy="37.0" r="15" fill="#1747C9"/><text x="30" y="43.0" text-anchor="middle" font-size="17" font-weight="800" fill="#FFFFFF">3</text>
+  <text x="56" y="32.0" font-size="19" font-weight="800" fill="#26282C">Agent</text>
+  <text x="56" y="54.0" font-size="14" fill="#4A4E55">code, tests, changelog</text>
+</g>
+<g transform="translate(972.0,263.0)">
+  <rect width="216" height="74" rx="10" fill="#FFFFFF"/>
+  <circle cx="30" cy="37.0" r="15" fill="#1747C9"/><text x="30" y="43.0" text-anchor="middle" font-size="17" font-weight="800" fill="#FFFFFF">4</text>
+  <text x="56" y="32.0" font-size="19" font-weight="800" fill="#26282C">CI</text>
+  <text x="56" y="54.0" font-size="14" fill="#4A4E55">test, build, release</text>
+</g>
+<g transform="translate(682.0,443.0)">
+  <rect width="236" height="74" rx="10" fill="#FFFFFF"/>
+  <circle cx="30" cy="37.0" r="15" fill="#1747C9"/><text x="30" y="43.0" text-anchor="middle" font-size="17" font-weight="800" fill="#FFFFFF">5</text>
+  <text x="56" y="32.0" font-size="19" font-weight="800" fill="#26282C">Shipped</text>
+  <text x="56" y="54.0" font-size="14" fill="#4A4E55">main and the tag move</text>
+</g>
+<g transform="translate(282.0,443.0)">
+  <rect width="236" height="74" rx="10" fill="#FFFFFF"/>
+  <circle cx="30" cy="37.0" r="15" fill="#1747C9"/><text x="30" y="43.0" text-anchor="middle" font-size="17" font-weight="800" fill="#FFFFFF">6</text>
+  <text x="56" y="32.0" font-size="19" font-weight="800" fill="#26282C">Changelog</text>
+  <text x="56" y="54.0" font-size="14" fill="#4A4E55">Done, under Build 42</text>
+</g>
+</svg>

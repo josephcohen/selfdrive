@@ -1,7 +1,8 @@
-# Tests for self-drive itself, on every push and pull request.
-#   scripts    tests/run.sh (queue.sh against a fake queue, the guard, install, update) and shellcheck
+# Tests for selfdrive itself, on every push and pull request.
+#   scripts    tests/run.sh (queue.sh against a fake queue, the guard, install, update, the example) and shellcheck
 #   swift      SelfDriveCore's tests on Linux
-#   function   the recording function's tests (Deno)
+#   function   the two server functions' tests (Deno)
+#   web        web/core's tests (Node)
 #   database   the migrations and pgTAP tests on a local Supabase stack, installed the way an
 #              app installs them (install.sh)
 name: Check
@@ -29,7 +30,7 @@ jobs:
           git config --global user.name ci
           tests/run.sh
       - name: shellcheck
-        run: shellcheck -S warning ./*.sh tests/run.sh ci/renumber.sh
+        run: shellcheck -S warning ./*.sh tests/run.sh ci/renumber.sh example/*.sh
 
   swift:
     runs-on: ubuntu-latest
@@ -52,6 +53,21 @@ jobs:
       - name: feedback-media tests
         working-directory: supabase/functions/feedback-media
         run: deno test -A
+      - name: selfdrive-dispatch tests
+        working-directory: supabase/functions/selfdrive-dispatch
+        run: deno test -A
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Web core tests
+        working-directory: web/core
+        run: node --test
 
   database:
     runs-on: ubuntu-latest
@@ -63,7 +79,7 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 3.4.0
-      - name: A new app with self-drive installed
+      - name: A new app with selfdrive installed
         run: |
           mkdir app && cd app && git init -q -b main .
           cp -R ../src selfdrive && rm -rf selfdrive/.git

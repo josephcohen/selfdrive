@@ -7,7 +7,8 @@ set -uo pipefail
 SRC=$(cd "$(dirname "$0")/.." && pwd)
 TMP=$(mktemp -d)
 SERVER=""
-trap '[ -n "$SERVER" ] && kill "$SERVER" 2>/dev/null; rm -rf "$TMP"' EXIT
+EXAMPLE=""
+trap '[ -n "$SERVER" ] && kill "$SERVER" 2>/dev/null; [ -n "$EXAMPLE" ] && pkill -P "$EXAMPLE" 2>/dev/null; [ -n "$EXAMPLE" ] && kill "$EXAMPLE" 2>/dev/null; rm -rf "$TMP"' EXIT
 PASS=0; FAIL=0
 ok() { PASS=$((PASS + 1)); echo "ok   $1"; }
 no() { FAIL=$((FAIL + 1)); echo "FAIL $1"; [ -z "${2:-}" ] || echo "     $2"; }
@@ -75,6 +76,18 @@ out=$(bash $Q count 2>&1); is "config: a bad app name is refused" "$?" 2
 mv selfdrive.env.bak selfdrive.env
 out=$(SELFDRIVE_CONFIG=$TMP/nowhere.env bash $Q count 2>&1); is "config: a missing file is refused" "$?" 2
 
+# ---------- finalize.sh ----------
+: > "$TMP/log"
+HANDLED='[{"id":"11111111-1111-4111-8111-111111111111","summary":"Pace shows per mile.","task_ids":["33333333-3333-4333-8333-333333333333","not-an-id"]},{"id":"x; rm -rf /","summary":"bad"},"junk"]'
+bash selfdrive/finalize.sh "$HANDLED" 42 abc1234; is "finalize: runs" "$?" 0
+is "finalize: one task and one item, the rest skipped" "$(wc -l < "$TMP/log" | tr -d ' ')" 2
+is "finalize: the note ends with the build" "$(tail -1 "$TMP/log" | python3 -c 'import json,sys; b=json.load(sys.stdin)["body"]; print(b["p_status"], b["p_resolution"])')" "done Pace shows per mile. Build 42"
+is "finalize: the task gets the commit" "$(head -1 "$TMP/log" | python3 -c 'import json,sys; b=json.load(sys.stdin)["body"]; print(b["p_status"], b["p_commit"])')" "done abc1234"
+bash selfdrive/finalize.sh '[{"id":"11111111-1111-4111-8111-111111111111","summary":"Backend only"}]' ""
+is "finalize: no build number, no Build in the note" "$(tail -1 "$TMP/log" | python3 -c 'import json,sys; print(json.load(sys.stdin)["body"]["p_resolution"])')" "Backend only."
+bash selfdrive/finalize.sh 'not json' 42 >/dev/null 2>&1; is "finalize: a list that is not JSON fails" "$?" 1
+bash selfdrive/finalize.sh '[]' '42; ls' >/dev/null 2>&1; is "finalize: a build that is not a number is refused" "$?" 2
+
 # ---------- migration-guard.sh ----------
 mkdir -p supabase/migrations
 echo "create table public.workouts (id uuid primary key);" > supabase/migrations/1_first.sql
@@ -108,7 +121,7 @@ mv selfdrive.env.bak selfdrive.env
 # ---------- install.sh ----------
 new_app "$TMP/fresh"
 out=$(bash selfdrive/install.sh --app fresh 2>&1); is "install: runs in a new app" "$?" 0
-has "install: reports the version" "$out" "self-drive $(cat "$SRC/VERSION")"
+has "install: reports the version" "$out" "selfdrive $(cat "$SRC/VERSION")"
 is "install: writes the app name" "$(grep '^SELFDRIVE_APP=' selfdrive.env)" "SELFDRIVE_APP=fresh"
 is "install: copies each migration once" "$(find supabase/migrations -name '*_selfdrive_*' | wc -l | tr -d ' ')" "$(ls "$SRC"/supabase/migrations/[0-9]*.sql | wc -l | tr -d ' ')"
 is "install: migrations keep their order" "$(ls supabase/migrations | sed 's/^[0-9]*_selfdrive_//' | tr '\n' ' ')" "$(ls "$SRC"/supabase/migrations | sed 's/^[0-9]*_//' | tr '\n' ' ')"
@@ -122,11 +135,16 @@ is "install: and keeps the app's own files" "$(tail -1 SELFDRIVE.md)$(tail -1 .g
 cmp -s supabase/functions/feedback-media/handler.ts selfdrive/supabase/functions/feedback-media/handler.ts \
   && ok "install: and brings the function back in line" || no "install: the function still differs"
 
+[ -f supabase/functions/selfdrive-dispatch/handler.ts ] && ok "install: every function is copied" || no "install: selfdrive-dispatch is missing"
+[ ! -f .github/workflows/runner.yml ] && ok "install: the Actions runner is not added unasked" || no "install: runner.yml was added unasked"
+bash selfdrive/install.sh --actions-runner >/dev/null 2>&1
+[ -f .github/workflows/runner.yml ] && [ -f SCHEDULE_PROMPT.txt ] && ok "install --actions-runner: adds runner.yml and the prompt" || no "install --actions-runner: files missing"
+
 new_app "$TMP/old"
 bash selfdrive/install.sh --adopt >/dev/null 2>&1
 is "install --adopt: copies no migration" "$(ls supabase/migrations | wc -l | tr -d ' ')" 0
 is "install --adopt: records them" "$(wc -l < selfdrive.lock | tr -d ' ')" "$(ls "$SRC"/supabase/migrations/[0-9]*.sql | wc -l | tr -d ' ')"
-(cd "$SRC" && bash install.sh >/dev/null 2>&1); is "install: refuses to run on self-drive itself" "$?" 2
+(cd "$SRC" && bash install.sh >/dev/null 2>&1); is "install: refuses to run on selfdrive itself" "$?" 2
 
 # ---------- update.sh ----------
 SUBTREE=$(git subtree 2>&1 || true)
@@ -136,7 +154,7 @@ if case "$SUBTREE" in *'git subtree add'*) true ;; *) false ;; esac; then
   mkdir "$TMP/sub" && cd "$TMP/sub" && git init -q -b main . && git config user.email t@example.test && git config user.name test
   git commit -q --allow-empty -m start
   git subtree add -q --prefix selfdrive "$TMP/shared" main --squash >/dev/null 2>&1; is "update: subtree add" "$?" 0
-  bash selfdrive/install.sh --app sub >/dev/null 2>&1 && git add -A && git commit -qm "install self-drive"
+  bash selfdrive/install.sh --app sub >/dev/null 2>&1 && git add -A && git commit -qm "install selfdrive"
   (cd "$TMP/shared" && echo 9.9.9 > VERSION && printf -- '-- later\nalter table public.feedback add column later text;\n' > supabase/migrations/0003_later.sql && git add -A && git commit -qm v2)
   out=$(SELFDRIVE_REMOTE="$TMP/shared" bash selfdrive/update.sh 2>&1); is "update: pulls the new version" "$?" 0
   has "update: reports the versions" "$out" "-> 9.9.9"
@@ -146,6 +164,34 @@ if case "$SUBTREE" in *'git subtree add'*) true ;; *) false ;; esac; then
 else
   echo "skip update.sh (git subtree is not installed)"
 fi
+
+# ---------- example/ ----------
+cd "$TMP/app" || exit 1
+EX="$TMP/app/selfdrive/example"
+EPORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+bash "$EX/run.sh" "$EPORT" >/dev/null 2>&1 &
+EXAMPLE=$!
+for _ in $(seq 50); do curl -s -o /dev/null "http://127.0.0.1:$EPORT/" && break; sleep 0.1; done
+send() { # send <session> <json>; prints the HTTP status
+  curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$EPORT/rest/v1/feedback" -H 'apikey: sb_publishable_example' \
+    -H 'Content-Type: application/json' -H "Authorization: Bearer $1" --data "$2"
+}
+seen() { # seen <session> <python expression over rows>
+  curl -s "http://127.0.0.1:$EPORT/rest/v1/feedback" -H 'apikey: sb_publishable_example' -H "Authorization: Bearer $1" \
+    | python3 -c "import json,sys; rows=json.load(sys.stdin); print($2)"
+}
+is "example: the owner sends feedback" "$(send owner-session '{"text":"Make it dark"}')" 201
+is "example: someone else sends feedback" "$(send guest-session '{"text":"Bigger text please"}')" 201
+is "example: nobody sends feedback already planned" "$(send guest-session '{"text":"x","status":"planned"}')" 403
+is "example: no session, no feedback" "$(send nobody '{"text":"x"}')" 401
+is "example: someone else sees only their own" "$(seen guest-session 'len(rows)')" 1
+out=$(EXAMPLE_PAUSE=0 bash "$EX/agent.sh" 2>&1); is "example: the agent wakes" "$?" 0
+has "example: and ships the owner's item" "$out" "build 2"
+is "example: the app changed" "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["theme"])' "$EX/.state/app.json")" dark
+is "example: done carries the build" "$(seen owner-session '[r["resolution"] for r in rows if r["status"]=="done"]')" "['The app now uses a dark theme. Build 2']"
+is "example: the other item waited for an owner" "$(seen guest-session 'rows[0]["status"]')" new
+is "example: an empty queue ends the wake" "$(EXAMPLE_PAUSE=0 bash "$EX/agent.sh")" "Queue empty."
+kill "$EXAMPLE" 2>/dev/null
 
 # ---------- ci/renumber.sh ----------
 mkdir -p "$TMP/ren/apple/App/Resources"

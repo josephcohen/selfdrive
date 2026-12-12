@@ -1,5 +1,5 @@
 #!/bin/bash
-# Shared by the self-drive scripts: finds the app's repository and reads its selfdrive.env.
+# Shared by the selfdrive scripts: finds the app's repository and reads its selfdrive.env.
 # Sourced, not run. The config file is read as KEY=value lines and never executed, and only
 # the keys listed below are taken from it.
 #

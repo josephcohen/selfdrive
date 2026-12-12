@@ -1,0 +1,150 @@
+# The feedback runner on GitHub Actions: an alternative to a scheduled agent session in your
+# agent's own cloud. It wakes on a schedule and the moment an owner sends feedback
+# (supabase/functions/selfdrive-dispatch), costs a few seconds when the queue is empty, and
+# otherwise runs a headless coding agent that follows selfdrive/PLAYBOOK.md.
+#
+#   agent      works the queue on the selfdrive/agent branch and pushes it
+#   ship       tests and ships that commit (ship.yml)
+#   finalize   marks the items Done with "Build N" once the ship succeeded
+#
+# This file came from selfdrive/templates/workflows/runner.yml (install.sh --actions-runner)
+# and is now this app's own. The part marked APP is yours to finish.
+#
+# Secrets: SELFDRIVE_RUNNER_TOKEN (the runner token), plus your agent's API key.
+#
+# Read selfdrive/SECURITY.md before turning this on. An agent in CI runs with no one to approve
+# its steps, and this job's token can push to the repository. Protect `main` with a branch rule
+# so it moves only through ship.yml.
+name: Self-drive runner
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  repository_dispatch:
+    types: [selfdrive-feedback]
+  workflow_dispatch:
+
+concurrency:
+  group: selfdrive-runner
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      pushed: ${{ steps.result.outputs.pushed }}
+      head_sha: ${{ steps.result.outputs.head_sha }}
+      handled: ${{ steps.result.outputs.handled }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      # Cheap checks first: an empty queue ends the run here.
+      - name: Anything to do?
+        id: gate
+        env:
+          RUNNER_SECRET: ${{ secrets.SELFDRIVE_RUNNER_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          skip() { echo "$1"; echo "run=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          [ -n "$RUNNER_SECRET" ] || skip "The SELFDRIVE_RUNNER_TOKEN secret is not set."
+          # Never start while a ship is in flight: the build number would collide.
+          BUSY=$(gh run list --workflow ship.yml --status in_progress --json databaseId --jq length || echo 0)
+          [ "$BUSY" -eq 0 ] || skip "A ship run is in flight; waiting for the next wake."
+          . selfdrive/lib.sh && selfdrive_config
+          export "${SELFDRIVE_APP_UPPER}_RUNNER_TOKEN=$RUNNER_SECRET"
+          COUNT=$(selfdrive/queue.sh count)
+          echo "Actionable items: $COUNT"
+          [ "$COUNT" -gt 0 ] || skip "Queue empty."
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+      - name: Agent branch
+        if: steps.gate.outputs.run == 'true'
+        id: prep
+        run: |
+          git config user.name "selfdrive-runner"
+          git config user.email "selfdrive-runner@users.noreply.github.com"
+          git checkout -B selfdrive/agent origin/main
+          echo "before=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      # APP: install and run your headless coding agent here. It gets the prompt in
+      # selfdrive/templates/SCHEDULE_PROMPT.txt (copy it into your repository and edit it) and
+      # the runner token as <APP>_RUNNER_TOKEN. Give it your agent's API key and nothing else:
+      # deploy and signing secrets belong to ship.yml, which the agent never runs inside.
+      # SELFDRIVE_FINALIZE=ci tells the playbook that the finalize job marks items Done.
+      - name: Work the queue
+        if: steps.gate.outputs.run == 'true'
+        env:
+          RUNNER_SECRET: ${{ secrets.SELFDRIVE_RUNNER_TOKEN }}
+          SELFDRIVE_FINALIZE: ci
+          SELFDRIVE_HANDLED: ${{ runner.temp }}/selfdrive-handled.json
+        run: |
+          set -euo pipefail
+          . selfdrive/lib.sh && selfdrive_config
+          export "${SELFDRIVE_APP_UPPER}_RUNNER_TOKEN=$RUNNER_SECRET"
+          unset RUNNER_SECRET
+          echo "Write this app's agent step (see selfdrive/README.md, Two ways to run the agent)" >&2
+          exit 1
+          # For example, with a CLI that takes a prompt and runs without a terminal:
+          #   npm install -g <your agent's cli>
+          #   <agent> --prompt "$(cat SCHEDULE_PROMPT.txt)"
+
+      - name: Push the agent's commits
+        id: result
+        if: always()
+        env:
+          RAN: ${{ steps.gate.outputs.run }}
+          BEFORE: ${{ steps.prep.outputs.before }}
+          HANDLED_FILE: ${{ runner.temp }}/selfdrive-handled.json
+        run: |
+          echo "pushed=false" >> "$GITHUB_OUTPUT"
+          echo "handled=[]" >> "$GITHUB_OUTPUT"
+          [ "$RAN" = true ] || exit 0
+          AFTER=$(git rev-parse HEAD)
+          [ "$AFTER" != "$BEFORE" ] || exit 0
+          git push -u origin selfdrive/agent --force-with-lease
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$AFTER" >> "$GITHUB_OUTPUT"
+          if [ -f "$HANDLED_FILE" ] && jq -e 'type == "array"' "$HANDLED_FILE" >/dev/null 2>&1; then
+            echo "handled=$(jq -c . "$HANDLED_FILE")" >> "$GITHUB_OUTPUT"
+          fi
+
+  ship:
+    needs: agent
+    if: needs.agent.outputs.pushed == 'true'
+    uses: ./.github/workflows/ship.yml
+    with:
+      ref: ${{ needs.agent.outputs.head_sha }}
+    secrets: inherit
+
+  finalize:
+    needs: [agent, ship]
+    if: needs.ship.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - name: Mark shipped items Done
+        env:
+          RUNNER_SECRET: ${{ secrets.SELFDRIVE_RUNNER_TOKEN }}
+          HANDLED: ${{ needs.agent.outputs.handled }}
+          BUILD: ${{ needs.ship.outputs.build }}
+          SHA: ${{ needs.agent.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          . selfdrive/lib.sh && selfdrive_config
+          export "${SELFDRIVE_APP_UPPER}_RUNNER_TOKEN=$RUNNER_SECRET"
+          selfdrive/finalize.sh "$HANDLED" "$BUILD" "$SHA"

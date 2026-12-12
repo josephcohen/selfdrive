@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" font-family="Overpass, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+<rect width="1280" height="640" fill="#26282C"/>
+<path d="M-40,520 H1320" stroke="#3A3D43" stroke-width="120"/><path d="M-40,520 H1320" stroke="#FFCB05" stroke-width="6" stroke-dasharray="44 40"/>
+<text x="80" y="210" font-size="120" font-weight="800" fill="#FFFFFF" letter-spacing="-3">selfdrive</text>
+<text x="84" y="290" font-size="40" fill="#ECEDEF">An app that ships its owner's feedback by itself.</text>
+<text x="84" y="356" font-size="26" fill="#A4A9B2">In-app feedback queue, agent playbook, guard rails. MIT.</text>
+</svg>

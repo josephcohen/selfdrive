@@ -1,4 +1,4 @@
-# Self-drive in this app
+# Selfdrive in this app
 
 `selfdrive/PLAYBOOK.md` is the procedure and the rules, shared with other apps. This file is
 what is particular to this one. Fill in every section; the agent reads it on each wake.

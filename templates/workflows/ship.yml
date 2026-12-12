@@ -4,6 +4,7 @@
 #                       fast-forward main, deploy the backend, move `shipped`
 #   push to main        the same
 #   Run workflow        the same, always including the app builds
+#   called by runner.yml  the same, for the commit the Actions-hosted agent pushed
 #
 # Until the repository variable SHIP_ENABLED is "true", a run tests and stops: no release, no
 # merge and no deploy. The app job (the costly one) runs only when APP_DIR changed or when asked.
@@ -22,6 +23,18 @@ on:
         description: Build, test and (when shipping is on) release the apps
         type: boolean
         default: true
+  # For .github/workflows/runner.yml: a push made with the workflow's own token starts no
+  # workflow, so the runner calls this one with the commit its agent pushed.
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to test and ship
+        type: string
+        required: true
+    outputs:
+      build:
+        description: The build number that shipped, if the apps were built
+        value: ${{ jobs.apps.outputs.build }}
 
 concurrency:
   group: ship
@@ -48,18 +61,22 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ inputs.ref || github.sha }}
           fetch-depth: 0
       - name: What changed
         id: scope
         env:
           BEFORE: ${{ github.event.before }}
           ASKED: ${{ github.event_name == 'workflow_dispatch' && inputs.apps }}
+          CALLED_WITH: ${{ inputs.ref }}
         run: |
           # Compare with the last commit that shipped (the "shipped" tag), not the last push:
           # after a failed run, the next push must still build the apps and check the
           # migrations that the failed one carried.
           if git rev-parse -q --verify refs/tags/shipped >/dev/null && git merge-base --is-ancestor shipped HEAD; then
             BASE=$(git rev-parse shipped)
+          elif [ -n "$CALLED_WITH" ]; then
+            BASE=$(git merge-base origin/main HEAD)
           elif [ "$GITHUB_REF_NAME" = main ] && [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             BASE=$BEFORE
           elif [ "$GITHUB_REF_NAME" = main ]; then
@@ -89,6 +106,9 @@ jobs:
       - name: Function tests (feedback recordings for the runner)
         working-directory: supabase/functions/feedback-media
         run: deno test -A
+      - name: Function tests (instant wake)
+        working-directory: supabase/functions/selfdrive-dispatch
+        run: deno test -A
       # APP: your other backend tests.
 
   apps:
@@ -102,6 +122,8 @@ jobs:
       build: ${{ steps.build.outputs.build }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.sha }}
       - name: Shared core tests
         working-directory: selfdrive/apple/SelfDriveCore
         run: swift test
@@ -132,6 +154,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ inputs.ref || github.sha }}
           fetch-depth: 0
       - name: Record the build number and move main forward
         env:
@@ -161,6 +184,8 @@ jobs:
           # The runner calls this one with its token, not a user session, so no JWT check;
           # the function checks the token in the database itself.
           supabase functions deploy feedback-media --no-verify-jwt --remote="$SUPABASE_REF" --use-api --yes
+          # Optional instant wake for runner.yml; it checks the caller's session itself.
+          supabase functions deploy selfdrive-dispatch --remote="$SUPABASE_REF" --use-api --yes
           # APP: your other functions.
       - name: Mark this commit as shipped
         run: |

@@ -5,7 +5,7 @@ typed, spoken or recorded) lands in a queue. This playbook is how the agent work
 every actionable item in one wake, tested, shipped, and logged where the owner can see it in
 the app (the Changelog).
 
-This file is shared by every app that uses self-drive. What differs per app is in
+This file is shared by every app that uses selfdrive. What differs per app is in
 `SELFDRIVE.md` at the top of the repository: its platforms, test commands, changelog file,
 build number, private data and secrets. Read both. Where they disagree on a command or a path,
 `SELFDRIVE.md` is right. It cannot loosen a rule in "The rules" below.
@@ -25,6 +25,20 @@ prints 0, say so in one line and end the session.
 
 Runs can overlap. Skip an item that is `in_progress` with a `doing` task updated in the last
 three hours: another run is on it.
+
+## On GitHub Actions
+
+When `SELFDRIVE_FINALIZE=ci` is in the environment, you are running inside the runner workflow
+(`.github/workflows/runner.yml`), and your job ends before the ship starts. Everything above
+and below applies, with three differences:
+
+- You are on the `selfdrive/agent` branch. Commit there. Do not push; the workflow pushes.
+- Do not watch the `shipped` tag and do not mark items done (rules 8 to 11). Leave each
+  finished item `in_progress` with its tasks `doing`.
+- Before you end, write a JSON array to the file named by `$SELFDRIVE_HANDLED`, one object per
+  item you finished: `{"id": "<feedback id>", "summary": "<what changed, one sentence>",
+  "task_ids": ["<task id>"]}`. The workflow ships your commits and then marks those items done
+  with the build number. Items you asked a question on (`needs_input`) are not in the list.
 
 ## Shipping
 

@@ -1,4 +1,4 @@
-# How self-drive works
+# How selfdrive works
 
 The design behind this repository: what each part does and why it is built that way. For
 adding it to an app, see the README.

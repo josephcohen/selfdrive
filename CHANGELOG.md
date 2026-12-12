@@ -1,6 +1,22 @@
 # Changelog
 
-What changed in self-drive, newest first, and what an app has to do after `selfdrive/update.sh`.
+What changed in selfdrive, newest first, and what an app has to do after `selfdrive/update.sh`.
+
+## 0.2.0 (2026-12-12)
+
+Web support, a second way to run the agent, and a runnable example. Open source under MIT.
+
+- `web/core/selfdrive.js`: the Changelog rules and a small feedback client for web apps, with
+  the same test cases as the Swift package. `web/reference/` has React screens.
+- `templates/workflows/runner.yml`: the agent on GitHub Actions, with `finalize.sh` to mark
+  shipped items Done. Opt in with `install.sh --actions-runner`.
+- `supabase/functions/selfdrive-dispatch`: wakes that runner the moment an owner sends feedback.
+- `templates/SCHEDULE_PROMPT.txt`: the prompt an agent is started with.
+- `example/`: the whole loop on your machine, no accounts.
+- `SECURITY.md`, `CONTRIBUTING.md`, `LICENSE`, a product README and a landing page in `docs/`.
+
+After updating an app: `install.sh` copies the new function. Add its deploy line to your
+`ship.yml` if you want the instant wake (see the template). Nothing else changes.
 
 ## 0.1.0 (2026-12-12)
 

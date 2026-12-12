@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>selfdrive example</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --road: #ffffff; --concrete: #ecedef; --asphalt: #26282c; --lane: #ffcb05; --sign: #1747c9;
+    --line: #c9ccd1; --soft: #5d626b; --ok: #1e8e4e;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --road: #1b1d20; --concrete: #26282c; --asphalt: #f4f5f6; --line: #41454c; --soft: #a4a9b2; --sign: #8fb0ff; --ok: #5fd08f; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--road); color: var(--asphalt); font: 400 16px/1.5 Overpass, "Helvetica Neue", Arial, sans-serif; }
+  code, kbd { font-family: "Overpass Mono", ui-monospace, Menlo, monospace; font-size: .9em; }
+  button, textarea, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--sign); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  header { padding: 20px 24px 0; max-width: 1180px; margin: 0 auto; }
+  header h1 { font-size: 22px; font-weight: 800; margin: 0; letter-spacing: -.01em; }
+  header p { margin: 4px 0 0; color: var(--soft); max-width: 70ch; }
+  .route { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 14px 0 18px; margin: 14px 0 0; border-top: 4px dashed var(--lane); counter-reset: step; }
+  .route li { counter-increment: step; display: flex; gap: 10px; align-items: baseline; }
+  .route li::before { content: counter(step); font-weight: 800; background: var(--asphalt); color: var(--road); width: 1.6em; height: 1.6em; border-radius: 50%; display: inline-grid; place-items: center; font-size: .85em; flex: none; }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 0 24px 48px; display: grid; gap: 28px; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } .device { position: static; } }
+  h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; color: var(--soft); }
+
+  /* The demo app: the thing feedback changes. Its look comes from app.json. */
+  .device { border: 2px solid var(--asphalt); border-radius: 22px; padding: 10px; background: var(--concrete); position: sticky; top: 16px; }
+  .app { --accent: #ffcb05; --scale: 1; border-radius: 14px; padding: 22px; min-height: 340px; background: #fff; color: #1b1d20; font-size: calc(16px * var(--scale)); transition: background .4s, color .4s, font-size .4s; display: flex; flex-direction: column; gap: 14px; }
+  .app[data-theme="dark"] { background: #15171a; color: #f1f2f3; }
+  .app .bar { display: flex; justify-content: space-between; align-items: baseline; font-size: .8em; opacity: .7; }
+  .app h3 { font-size: 1.7em; line-height: 1.1; font-weight: 800; margin: 0; }
+  .app p { margin: 0; max-width: 34ch; }
+  .app .pill { align-self: flex-start; background: var(--accent); color: #1b1d20; font-weight: 600; border: 0; border-radius: 999px; padding: .55em 1.1em; transition: background .4s; }
+  .app .rows { margin-top: auto; display: grid; gap: 6px; }
+  .app .rows span { height: .7em; border-radius: 4px; background: currentColor; opacity: .12; }
+  .app .rows span:nth-child(2) { width: 72%; } .app .rows span:nth-child(3) { width: 45%; }
+  .flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { from { box-shadow: 0 0 0 6px var(--lane); } to { box-shadow: 0 0 0 0 transparent; } }
+
+  .send { border: 2px solid var(--asphalt); border-radius: 10px; padding: 14px; display: grid; gap: 10px; }
+  .send textarea { width: 100%; min-height: 64px; resize: vertical; border: 1px solid var(--line); border-radius: 6px; padding: 10px; background: var(--road); }
+  .send .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  .who { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .who button { border: 0; background: transparent; padding: 6px 14px; }
+  .who button[aria-pressed="true"] { background: var(--asphalt); color: var(--road); }
+  .primary { background: var(--lane); color: #1b1d20; border: 0; border-radius: 6px; padding: 8px 16px; font-weight: 600; }
+  .primary:disabled { opacity: .45; cursor: default; }
+  .quiet { background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; font-size: .9em; }
+  .hint { color: var(--soft); font-size: .9em; margin: 0; }
+  .error { color: #d4351c; font-size: .9em; margin: 0; }
+  .tries { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  section.group { margin-top: 26px; }
+  .item { border-top: 1px solid var(--line); padding: 12px 0; display: grid; gap: 6px; }
+  .item .top { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; }
+  .item .text { font-weight: 600; }
+  .badge { font-size: .8em; border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; white-space: nowrap; }
+  .badge[data-s="in_progress"] { background: var(--lane); border-color: var(--lane); color: #1b1d20; }
+  .badge[data-s="done"] { border-color: var(--ok); color: var(--ok); }
+  .from { color: var(--soft); font-size: .85em; }
+  .tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: .92em; }
+  .tasks li { display: flex; gap: 8px; align-items: center; }
+  .tasks li::before { content: ""; width: .65em; height: .65em; border-radius: 50%; border: 1.5px solid currentColor; flex: none; }
+  .tasks li[data-s="doing"]::before { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+  .tasks li[data-s="done"]::before { background: var(--ok); border-color: var(--ok); }
+  .question { background: var(--concrete); border-left: 4px solid var(--lane); padding: 8px 10px; border-radius: 0 6px 6px 0; }
+  .answer { display: flex; gap: 8px; }
+  .answer input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; background: var(--road); }
+  .build { font-weight: 800; }
+  .build small { font-weight: 400; color: var(--soft); margin-left: 8px; }
+  .changes { margin: 0; padding-left: 1.2em; }
+  .empty { color: var(--soft); padding: 10px 0; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <h1>selfdrive example</h1>
+  <p>A demo app, its feedback box and its Changelog, running against a local stand-in for the queue. The agent here is a short script, not an AI: it knows themes, text size and accent colour, and asks about anything else.</p>
+  <ol class="route">
+    <li><span>Send feedback as the owner</span></li>
+    <li><span>In another terminal, run <code>example/agent.sh</code></span></li>
+    <li><span>Watch the item move and the app change</span></li>
+  </ol>
+</header>
+
+<main>
+  <div>
+    <h2>The app</h2>
+    <div class="device">
+      <div class="app" id="app" data-theme="light">
+        <div class="bar"><span>Demo app</span><span id="build">Build 1</span></div>
+        <h3>Good morning.</h3>
+        <p>This screen is the product. Ask for it to change and the next build changes it.</p>
+        <button class="pill" type="button">Start</button>
+        <div class="rows" aria-hidden="true"><span></span><span></span><span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <h2>Send feedback</h2>
+    <form class="send" id="send">
+      <textarea id="draft" aria-label="Feedback" placeholder="What should the app do better?"></textarea>
+      <div class="tries" aria-label="Examples to try">
+        <button class="quiet" type="button" data-try="Make it dark">Make it dark</button>
+        <button class="quiet" type="button" data-try="The text should be bigger">The text should be bigger</button>
+        <button class="quiet" type="button" data-try="Change the button colour">Change the button colour</button>
+      </div>
+      <div class="row">
+        <div class="who" role="group" aria-label="Send as">
+          <button type="button" data-who="owner-session" aria-pressed="true">Owner</button>
+          <button type="button" data-who="guest-session" aria-pressed="false">Someone else</button>
+        </div>
+        <button class="primary" id="sendButton" disabled>Send feedback</button>
+      </div>
+      <p class="hint" id="whoHint">An owner's feedback goes straight to the agent.</p>
+      <p class="error" id="error" hidden></p>
+    </form>
+
+    <section class="group" id="needs" hidden><h2>Needs your answer</h2><div></div></section>
+    <section class="group"><h2>Upcoming</h2><div id="upcoming"></div></section>
+    <section class="group"><h2>Done</h2><div id="done"></div></section>
+  </div>
+</main>
+
+<script type="module">
+import { changelogSections, feedbackClient, sendAnswer, shownEntries, statusLabel, tasksOf } from "/selfdrive.js";
+
+const KEY = "sb_publishable_example";
+let who = "owner-session";
+const client = () => feedbackClient({ url: location.origin, key: KEY, accessToken: who, appVersion: `1.0 (${running})` });
+let running = 1, lastBuild = null, last = "", owner = true;
+const drafts = {};
+const $ = (id) => document.getElementById(id);
+const el = (tag, { dataset = {}, ...attrs } = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), attrs);
+  for (const [k, v] of Object.entries(dataset)) node.dataset[k] = v;
+  node.append(...children.filter((c) => c !== null && c !== undefined));
+  return node;
+};
+const fail = (message) => { $("error").textContent = message; $("error").hidden = !message; };
+
+function itemView(item, answersByQuestion) {
+  const view = el("div", { className: "item" },
+    el("div", { className: "top" }, el("span", { className: "text", textContent: item.text }), el("span", { className: "badge", dataset: { s: item.status }, textContent: statusLabel(item.status) })));
+  if (owner && item.email && !item.email.startsWith("owner")) view.append(el("div", { className: "from", textContent: `From ${item.email}` }));
+  const tasks = tasksOf(item);
+  if (tasks.length) view.append(el("ul", { className: "tasks" }, ...tasks.map((t) => el("li", { dataset: { s: t.status }, textContent: t.title }))));
+  if (item.status === "needs_input") {
+    view.append(el("div", { className: "question", textContent: item.resolution ?? "The agent has a question." }));
+    const input = el("input", { value: drafts[item.id] ?? "", placeholder: "Your answer", ariaLabel: "Your answer" });
+    input.addEventListener("input", () => { drafts[item.id] = input.value; });
+    const form = el("form", { className: "answer" }, input, el("button", { className: "primary", textContent: "Send answer" }));
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        const c = client();
+        const outcome = await sendAnswer(item, input.value, { owner, send: (t, r) => c.send(t, r), setStatus: (id, s) => c.setStatus(id, s) });
+        if (outcome !== "empty") delete drafts[item.id];
+        fail(outcome === "sentNotPlanned" ? "Your answer was sent, but the item could not be moved back to Planned." : "");
+        last = ""; refresh();
+      } catch { fail("Couldn't send your answer. Is the example server still running?"); }
+    });
+    view.append(form);
+  } else if (item.status === "done" && item.resolution) {
+    view.append(el("div", { className: "from", textContent: item.resolution }));
+  }
+  for (const answer of answersByQuestion.get(item.id) ?? []) view.append(el("div", { className: "from", textContent: `You answered: ${answer.text}` }));
+  if (owner && item.status === "new" && item.email && !item.email.startsWith("owner")) {
+    const plan = el("button", { className: "quiet", type: "button", textContent: "Mark planned" });
+    plan.addEventListener("click", async () => { await client().setStatus(item.id, "planned"); last = ""; refresh(); });
+    view.append(el("div", {}, plan), el("div", { className: "from", textContent: "The agent cannot see this until an owner plans it." }));
+  }
+  return view;
+}
+
+async function refresh() {
+  try {
+    const [app, build, changelog, loaded] = await Promise.all([
+      fetch("/app.json").then((r) => r.json()), fetch("/build.json").then((r) => r.json()),
+      fetch("/changelog.json").then((r) => r.json()), client().load(),
+    ]);
+    const stamp = JSON.stringify([app, build, changelog, loaded, who]);
+    if (stamp === last) return;
+    // Don't redraw under someone typing an answer.
+    if (document.activeElement?.closest?.(".answer") && last) return;
+    last = stamp; owner = loaded.owner; running = build.build;
+
+    const screen = $("app");
+    screen.dataset.theme = app.theme; screen.style.setProperty("--accent", app.accent); screen.style.setProperty("--scale", app.scale);
+    $("build").textContent = `Build ${build.build}`;
+    if (lastBuild !== null && lastBuild !== build.build) { screen.classList.remove("flash"); void screen.offsetWidth; screen.classList.add("flash"); }
+    lastBuild = build.build;
+
+    // An answer is shown under the question it answers, not as an item of its own.
+    const answersByQuestion = new Map();
+    for (const i of loaded.items.filter((i) => i.reply_to)) answersByQuestion.set(i.reply_to, [...(answersByQuestion.get(i.reply_to) ?? []), i]);
+    const sections = changelogSections(loaded.items.filter((i) => !i.reply_to), shownEntries(changelog, build.build));
+
+    $("needs").hidden = sections.needsAnswer.length === 0;
+    $("needs").lastElementChild.replaceChildren(...sections.needsAnswer.map((i) => itemView(i, answersByQuestion)));
+    $("upcoming").replaceChildren(...(sections.upcoming.length ? sections.upcoming.map((i) => itemView(i, answersByQuestion))
+      : [el("div", { className: "empty", textContent: "Nothing waiting. Send some feedback." })]));
+    $("done").replaceChildren(...sections.done.map((row) => row.kind === "feedback" ? itemView(row.item, answersByQuestion)
+      : el("div", { className: "item" },
+          el("div", { className: "build" }, `Build ${row.entry.build}`, el("small", { textContent: row.entry.date })),
+          el("ul", { className: "changes" }, ...row.entry.changes.map((c) => el("li", { textContent: c }))),
+          ...row.items.map((i) => el("div", { className: "from", textContent: `Asked for: ${i.text}` })))));
+    fail("");
+  } catch { fail("The example server is not answering. Start it with example/run.sh."); }
+}
+
+$("draft").addEventListener("input", () => { $("sendButton").disabled = !$("draft").value.trim(); });
+for (const button of document.querySelectorAll("[data-try]")) button.addEventListener("click", () => { $("draft").value = button.dataset.try; $("sendButton").disabled = false; $("draft").focus(); });
+for (const button of document.querySelectorAll("[data-who]")) button.addEventListener("click", () => {
+  who = button.dataset.who;
+  for (const b of document.querySelectorAll("[data-who]")) b.setAttribute("aria-pressed", String(b === button));
+  $("whoHint").textContent = who === "owner-session" ? "An owner's feedback goes straight to the agent."
+    : "Someone else's feedback waits until an owner marks it Planned. Switch back to Owner to do that.";
+  last = ""; refresh();
+});
+$("send").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const text = $("draft").value.trim();
+  if (!text) return;
+  try { await client().send(text); $("draft").value = ""; $("sendButton").disabled = true; last = ""; refresh(); }
+  catch { fail("Couldn't send. Is the example server still running?"); }
+});
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>
