@@ -1,0 +1,168 @@
+# Test, then ship the backend and the apps together (selfdrive/PLAYBOOK.md).
+#
+#   push to claude/**   test; if green and shipping is on, build and release the apps,
+#                       fast-forward main, deploy the backend, move `shipped`
+#   push to main        the same
+#   Run workflow        the same, always including the app builds
+#
+# Until the repository variable SHIP_ENABLED is "true", a run tests and stops: no release, no
+# merge and no deploy. The app job (the costly one) runs only when APP_DIR changed or when asked.
+#
+# This file came from selfdrive/templates/workflows/ship.yml and is now this app's own.
+# The parts marked APP are yours to finish. Secrets: SUPABASE_ACCESS_TOKEN,
+# SUPABASE_DB_PASSWORD, and whatever your release step needs. Variables: SUPABASE_REF, SHIP_ENABLED.
+name: Ship
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: Build, test and (when shipping is on) release the apps
+        type: boolean
+        default: true
+
+concurrency:
+  group: ship
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  SUPABASE_REF: ${{ vars.SUPABASE_REF }}
+  SUPABASE_CLI_VERSION: 3.4.0
+  SHIPPING: ${{ vars.SHIP_ENABLED == 'true' }}
+  # APP: the folder your app code lives in, and the file inside it that holds only the build number.
+  APP_DIR: apple
+  BUILD_NUMBER_FILE: apple/project.yml
+
+jobs:
+  test:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      apps: ${{ steps.scope.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: What changed
+        id: scope
+        env:
+          BEFORE: ${{ github.event.before }}
+          ASKED: ${{ github.event_name == 'workflow_dispatch' && inputs.apps }}
+        run: |
+          # Compare with the last commit that shipped (the "shipped" tag), not the last push:
+          # after a failed run, the next push must still build the apps and check the
+          # migrations that the failed one carried.
+          if git rev-parse -q --verify refs/tags/shipped >/dev/null && git merge-base --is-ancestor shipped HEAD; then
+            BASE=$(git rev-parse shipped)
+          elif [ "$GITHUB_REF_NAME" = main ] && [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            BASE=$BEFORE
+          elif [ "$GITHUB_REF_NAME" = main ]; then
+            BASE=$(git rev-parse HEAD~1)
+          else
+            BASE=$(git merge-base origin/main HEAD)
+          fi
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          # The build number alone is not an app change.
+          if [ "$ASKED" = true ] || ! git diff --quiet "$BASE" HEAD -- "$APP_DIR" ":!$BUILD_NUMBER_FILE"; then
+            echo "apps=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "apps=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: No migration may remove data
+        run: selfdrive/migration-guard.sh "${{ steps.scope.outputs.base }}"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Local Supabase stack
+        run: supabase start
+      - name: Database tests (pgTAP)
+        run: supabase test db
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Function tests (feedback recordings for the runner)
+        working-directory: supabase/functions/feedback-media
+        run: deno test -A
+      # APP: your other backend tests.
+
+  apps:
+    name: App tests and release
+    needs: test
+    if: needs.test.outputs.apps == 'true'
+    # APP: the runner your app builds on.
+    runs-on: macos-latest
+    timeout-minutes: 90
+    outputs:
+      build: ${{ steps.build.outputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Shared core tests
+        working-directory: selfdrive/apple/SelfDriveCore
+        run: swift test
+      # APP: your app's own tests go here. One of them must fail when the changelog file has no
+      # entry for the next build (selfdrive/apple/reference/ChangelogTests.swift).
+      - name: App tests
+        run: |
+          echo "Write this app's test step (see selfdrive/README.md, The ship pipeline)" >&2
+          exit 1
+      # APP: raise the committed build number by one, set the `build` output, build every
+      # platform and release them. If one platform fails, fail the job: platforms ship together.
+      - name: Build number
+        if: env.SHIPPING == 'true'
+        id: build
+        run: |
+          echo "Write this app's build and release steps" >&2
+          exit 1
+
+  ship:
+    name: Merge and deploy
+    needs: [test, apps]
+    # Only when shipping is on, the tests passed, and the app job passed or was not needed.
+    if: >-
+      always() && vars.SHIP_ENABLED == 'true' && needs.test.result == 'success'
+      && (needs.apps.result == 'success' || needs.apps.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Record the build number and move main forward
+        env:
+          BUILD: ${{ needs.apps.outputs.build }}
+        run: |
+          if [ -n "$BUILD" ]; then
+            # APP: write $BUILD into BUILD_NUMBER_FILE the way your project stores it. For xcodegen:
+            sed -i "s/CURRENT_PROJECT_VERSION: \"[0-9]*\"/CURRENT_PROJECT_VERSION: \"$BUILD\"/" "$BUILD_NUMBER_FILE"
+            git config user.name "selfdrive-ship"
+            git config user.email "selfdrive-ship@users.noreply.github.com"
+            git commit -qam "Build $BUILD" || true
+          fi
+          # Fast-forward only: a branch that is behind main must be rebased, not forced.
+          git push origin "HEAD:main"
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Database and functions
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || { echo "The SUPABASE_ACCESS_TOKEN secret is not set" >&2; exit 1; }
+          [ -n "$SUPABASE_REF" ] || { echo "The SUPABASE_REF variable is not set" >&2; exit 1; }
+          supabase link --project-ref "$SUPABASE_REF" --yes
+          supabase db push --remote --yes
+          # The runner calls this one with its token, not a user session, so no JWT check;
+          # the function checks the token in the database itself.
+          supabase functions deploy feedback-media --no-verify-jwt --remote="$SUPABASE_REF" --use-api --yes
+          # APP: your other functions.
+      - name: Mark this commit as shipped
+        run: |
+          git tag -f shipped
+          git push -f origin refs/tags/shipped

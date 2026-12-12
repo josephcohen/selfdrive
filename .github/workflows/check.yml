@@ -1,0 +1,77 @@
+# Tests for self-drive itself, on every push and pull request.
+#   scripts    tests/run.sh (queue.sh against a fake queue, the guard, install, update) and shellcheck
+#   swift      SelfDriveCore's tests on Linux
+#   function   the recording function's tests (Deno)
+#   database   the migrations and pgTAP tests on a local Supabase stack, installed the way an
+#              app installs them (install.sh)
+name: Check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Script tests
+        run: |
+          git config --global user.email ci@example.test
+          git config --global user.name ci
+          tests/run.sh
+      - name: shellcheck
+        run: shellcheck -S warning ./*.sh tests/run.sh ci/renumber.sh
+
+  swift:
+    runs-on: ubuntu-latest
+    container: swift:6.1
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: SelfDriveCore tests
+        working-directory: apple/SelfDriveCore
+        run: swift test
+
+  function:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: feedback-media tests
+        working-directory: supabase/functions/feedback-media
+        run: deno test -A
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: src
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - name: A new app with self-drive installed
+        run: |
+          mkdir app && cd app && git init -q -b main .
+          cp -R ../src selfdrive && rm -rf selfdrive/.git
+          supabase init
+          selfdrive/install.sh --app check
+      - name: Local Supabase stack
+        working-directory: app
+        run: supabase start
+      - name: Database tests (pgTAP)
+        working-directory: app
+        run: supabase test db
